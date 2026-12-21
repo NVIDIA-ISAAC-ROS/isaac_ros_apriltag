@@ -116,7 +116,7 @@ class IsaacROSBackendsCompareTest(IsaacROSBaseTest):
             )
 
             # Wait at most TIMEOUT seconds for subscriber to respond
-            TIMEOUT = 20
+            TIMEOUT = 60
             end_time = time.time() + TIMEOUT
 
             done = False

@@ -46,11 +46,13 @@ def generate_launch_description():
     camera_height = ParameterValue(LaunchConfiguration('camera_height'), value_type=int)
     camera_info_url = ParameterValue(LaunchConfiguration('camera_info_url'), value_type=str)
 
+    # Keep image and CameraInfo delivery in-process throughout the composed pipeline.
     rectify_node = ComposableNode(
         package='isaac_ros_image_proc',
         plugin='nvidia::isaac_ros::image_proc::RectifyNode',
         name='rectify',
         namespace='',
+        extra_arguments=[{'use_intra_process_comms': True}],
         parameters=[{
             'output_width': camera_width,
             'output_height': camera_height,
@@ -62,6 +64,7 @@ def generate_launch_description():
         plugin='nvidia::isaac_ros::apriltag::AprilTagNode',
         name='apriltag',
         namespace='',
+        extra_arguments=[{'use_intra_process_comms': True}],
         remappings=[
             ('image', 'image_rect'),
             ('camera_info', 'camera_info_rect')
@@ -77,6 +80,7 @@ def generate_launch_description():
         package='usb_cam',
         plugin='usb_cam::UsbCamNode',
         name='usb_cam',
+        extra_arguments=[{'use_intra_process_comms': True}],
         parameters=[usb_cam_params_path, {
             'image_width': camera_width,
             'image_height': camera_height,

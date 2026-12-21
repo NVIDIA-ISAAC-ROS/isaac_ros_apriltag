@@ -94,6 +94,8 @@ VPIImageFormat ToVPIImageFormatFromROSEncoding(const std::string & encoding)
 
 struct AprilTagNode::AprilTagImpl
 {
+  virtual ~AprilTagImpl() = default;
+
   bool IsInitialized() const {return initialized_;}
 
   virtual std::unordered_set<VPIAprilTagFamily> SupportedTagFamilies() const = 0;
@@ -285,18 +287,27 @@ struct AprilTagNode::VPIAprilTagImpl : AprilTagNode::AprilTagImpl
 
     // Perform AprilTag detection
     VPIArray detections_array;
-    CHECK_VPI_STATUS(
-      vpiArrayCreate(
-        node.max_tags_, VPI_ARRAY_TYPE_APRILTAG_DETECTION, 0,
-        &detections_array));
+    const VPIStatus detections_array_status = vpiArrayCreate(
+      node.max_tags_, VPI_ARRAY_TYPE_APRILTAG_DETECTION, 0,
+      &detections_array);
+    if (detections_array_status != VPI_SUCCESS) {
+      // The conversion above may still be reading from the input buffer.
+      vpiStreamSync(stream_);
+    }
+    CHECK_VPI_STATUS(detections_array_status);
     CHECK_VPI_STATUS(
       vpiSubmitAprilTagDetector(
         stream_, node.backends_, detector_, node.max_tags_,
         input_monochrome_image_, detections_array));
 
     VPIArray detections_pose_array;
-    CHECK_VPI_STATUS(vpiArrayCreate(node.max_tags_, VPI_ARRAY_TYPE_POSE, 0,
-      &detections_pose_array));
+    const VPIStatus detections_pose_array_status = vpiArrayCreate(
+      node.max_tags_, VPI_ARRAY_TYPE_POSE, 0, &detections_pose_array);
+    if (detections_pose_array_status != VPI_SUCCESS) {
+      // The conversion above may still be reading from the input buffer.
+      vpiStreamSync(stream_);
+    }
+    CHECK_VPI_STATUS(detections_pose_array_status);
     CHECK_VPI_STATUS(
       vpiSubmitAprilTagPoseEstimation(
         stream_, VPI_BACKEND_CPU, detections_array,
@@ -379,6 +390,7 @@ struct AprilTagNode::VPIAprilTagImpl : AprilTagNode::AprilTagImpl
   ~VPIAprilTagImpl()
   {
     if (IsInitialized()) {
+      vpiStreamSync(stream_);
       vpiImageDestroy(input_image_);
       vpiImageDestroy(input_monochrome_image_);
       vpiPayloadDestroy(detector_);
